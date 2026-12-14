@@ -563,6 +563,8 @@ def test_jsonl_unicode_separators_are_content_not_record_boundaries(
     def helper(lines):
         # Exercise the optional helper's input contract without requiring that
         # separately distributed package. It must receive four whole records.
+        # The reader streams records, so materialise them before checking.
+        lines = list(lines)
         helper_calls.append(lines)
         assert [json.loads(line) for line in lines if line] == records
         return stop._skip_only(lines)
