@@ -256,15 +256,18 @@ def _skip_only(lines: Iterable[str]) -> Any:
 
 
 def _transcript_lines(path: Path) -> Iterator[str]:
-    """Stream the same splitlines input without retaining a whole session.
+    """Stream LF-delimited JSONL records without retaining a whole session.
 
-    Keep Unicode line-separator behaviour and feed the existing corruption/
-    reassembly reader unchanged. Errors during iteration retain the old reason.
+    JSONL is LF-delimited. Unicode separators inside JSON strings (U+2028,
+    U+2029, U+0085) are content, even though str.splitlines() treats them as
+    boundaries, so each physical line is one record. Records feed the existing
+    corruption/reassembly reader unchanged. Errors during iteration retain the
+    old reason.
     """
     try:
         with path.open(encoding="utf-8") as handle:
             for physical_line in handle:
-                yield from physical_line.splitlines()
+                yield physical_line.removesuffix("\n")
     except OSError as exc:
         raise AdapterError("transcript_unreadable") from exc
 

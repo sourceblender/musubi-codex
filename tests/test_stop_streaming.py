@@ -95,7 +95,7 @@ def test_interrupted_input_from_an_earlier_turn_is_retained(tmp_path: Path) -> N
     ]
 
 
-@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r", "\u2028", "\u0085"])
+@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r"])
 def test_stream_keeps_read_text_splitlines_semantics(tmp_path: Path, separator: str) -> None:
     path = tmp_path / "t.jsonl"
     text = (
@@ -111,6 +111,21 @@ def test_stream_keeps_read_text_splitlines_semantics(tmp_path: Path, separator: 
     )
     path.write_text(text)
     assert list(stop._transcript_lines(path)) == path.read_text().splitlines()
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085"])
+def test_stream_keeps_unicode_separators_inside_records(tmp_path: Path, separator: str) -> None:
+    # JSONL is LF-delimited: a literal Unicode separator inside a JSON string is
+    # content, not a record boundary, even though str.splitlines() splits on it.
+    path = tmp_path / "t.jsonl"
+    records = [
+        json.dumps(context("target")),
+        json.dumps(message("user", "u", f"Ask{separator}more"), ensure_ascii=False),
+        json.dumps(message("assistant", "a", f"Done{separator}too"), ensure_ascii=False),
+    ]
+    path.write_text("\n".join(records) + "\n", encoding="utf-8")
+    assert separator in path.read_text(encoding="utf-8")
+    assert list(stop._transcript_lines(path)) == records
 
 
 def test_missing_file_retains_the_named_reason(tmp_path: Path) -> None:
